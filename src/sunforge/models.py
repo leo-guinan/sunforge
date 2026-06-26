@@ -66,6 +66,7 @@ class SolarSystem:
     planets: list[Planet]
     provenance: dict[str, Any]
     museum_copy: dict[str, str]
+    visible_spectrum: dict[str, Any]
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

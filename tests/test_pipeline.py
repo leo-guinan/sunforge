@@ -21,6 +21,10 @@ def test_build_solar_system_uses_reducer_and_emits_receipt_planets():
     assert payload["planets"]
     assert payload["provenance"]["reducer"] == "umap"
     assert payload["provenance"]["clusterer"] == "kmeans-on-umap-coordinates"
+    assert payload["visible_spectrum"]["instrument"] == "visible-spectrum-safe-sun-viewer"
+    assert payload["visible_spectrum"]["constraints"]["wavelength_min_nm"] == 380
+    assert payload["visible_spectrum"]["bands"][0]["wavelength_nm"] >= 380
+    assert payload["visible_spectrum"]["bands"][0]["human_handle"]
     assert payload["planets"][0]["receipt_id"].startswith("rcpt_")
     assert payload["planets"][0]["artifacts"][0]["proof_of_search"].startswith("UMAP cluster")
     assert len(payload["planets"][0]["centroid"]) == 2

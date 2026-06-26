@@ -13,6 +13,9 @@ def test_cli_build_writes_static_sun_repo(tmp_path, monkeypatch):
 
     manifest = json.loads((out / "sun.json").read_text())
     assert (out / "index.html").exists()
+    html = (out / "index.html").read_text()
+    assert "Safe Sun Viewer" in html
+    assert "visible spectrum instrument" in html
     assert (out / "README.md").exists()
     assert manifest["sun"]["display_name"] == "Plus3Happiness"
     assert manifest["planets"]

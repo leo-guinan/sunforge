@@ -81,6 +81,7 @@ def build_solar_system(
         )
 
     planets.sort(key=lambda p: (-p.mass, p.name))
+    visible_spectrum = _visible_spectrum(sun, planets)
     return SolarSystem(
         sun=sun,
         planets=planets,
@@ -102,7 +103,92 @@ def build_solar_system(
             "subtitle": "A visitable proof-of-search map: UMAP planets, quote receipts, and public registration.",
             "warning": "Not reputation. Evidence terrain. Reputation can rot quietly; terrain at least leaves footprints.",
         },
+        visible_spectrum=visible_spectrum,
     )
+
+
+def _visible_spectrum(sun: Sun, planets: list[Planet]) -> dict:
+    """Compress a sun into a configurable human-visible instrument band.
+
+    This is intentionally an observation budget, not a claim that the full sun fits in the eye.
+    """
+    wavelengths = [380, 445, 495, 570, 590, 620, 700, 740]
+    max_mass = max((p.mass for p in planets), default=1.0)
+    max_artifacts = max((len(p.artifacts) for p in planets), default=1)
+    bands = []
+    for idx, planet in enumerate(planets):
+        wavelength = wavelengths[idx % len(wavelengths)]
+        intensity = round(min(1.0, planet.mass / max_mass), 3)
+        artifact_density = round(len(planet.artifacts) / max_artifacts, 3) if max_artifacts else 0
+        bands.append(
+            {
+                "planet_id": planet.id,
+                "label": planet.name,
+                "wavelength_nm": wavelength,
+                "color": _wavelength_to_hex(wavelength),
+                "intensity": intensity,
+                "artifact_density": artifact_density,
+                "compression_reason": "mass→intensity, cluster-rank→wavelength, artifacts→band thickness",
+                "human_handle": f"{planet.name}: {len(planet.artifacts)} receipts, proof {planet.proof_score}",
+            }
+        )
+    return {
+        "instrument": "visible-spectrum-safe-sun-viewer",
+        "premise": "The sun is too information-dense to stare at directly; the viewer exposes a configurable visible band.",
+        "default_profile": "human_visible_safe",
+        "constraints": {
+            "wavelength_min_nm": 380,
+            "wavelength_max_nm": 740,
+            "default_detail_budget": 3,
+            "default_excerpt_chars": 280,
+            "warning": "Changing the band changes what you can see. It does not change what the sun contains.",
+        },
+        "controls": {
+            "band_min_nm": 380,
+            "band_max_nm": 740,
+            "detail_budget": 3,
+            "render_mode": "photosphere",
+            "artifact_policy": "centroid-nearest-first",
+            "color_policy": "wavelength_nm_to_rgb",
+        },
+        "sun_observation": {
+            "luminosity": round(min(1.0, sun.mass / 80.0), 3),
+            "visible_terms": sun.emissions[:6],
+            "hidden_mass_note": "Unselected topics remain outside the current band; use the controls to move the instrument, not to pretend the rest is gone.",
+        },
+        "bands": bands,
+    }
+
+
+def _wavelength_to_hex(wavelength: int) -> str:
+    """Approximate visible wavelength to sRGB hex."""
+    gamma = 0.8
+    wl = float(wavelength)
+    if 380 <= wl < 440:
+        r, g, b = -(wl - 440) / (440 - 380), 0.0, 1.0
+    elif 440 <= wl < 490:
+        r, g, b = 0.0, (wl - 440) / (490 - 440), 1.0
+    elif 490 <= wl < 510:
+        r, g, b = 0.0, 1.0, -(wl - 510) / (510 - 490)
+    elif 510 <= wl < 580:
+        r, g, b = (wl - 510) / (580 - 510), 1.0, 0.0
+    elif 580 <= wl < 645:
+        r, g, b = 1.0, -(wl - 645) / (645 - 580), 0.0
+    elif 645 <= wl <= 740:
+        r, g, b = 1.0, 0.0, 0.0
+    else:
+        r, g, b = 1.0, 1.0, 1.0
+    if 380 <= wl < 420:
+        factor = 0.3 + 0.7 * (wl - 380) / (420 - 380)
+    elif 420 <= wl < 701:
+        factor = 1.0
+    elif 701 <= wl <= 740:
+        factor = 0.3 + 0.7 * (740 - wl) / (740 - 700)
+    else:
+        factor = 1.0
+    def channel(c: float) -> int:
+        return int(round(255 * ((c * factor) ** gamma))) if c > 0 else 0
+    return f"#{channel(r):02x}{channel(g):02x}{channel(b):02x}"
 
 
 def _artifacts_for_cluster(documents: list[Document], coords: np.ndarray, indices: list[int], terms: list[str], limit: int) -> list[Artifact]:
